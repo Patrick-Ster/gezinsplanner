@@ -1,0 +1,230 @@
+# =====================================================================
+#  Gezinsplanner voor Home Assistant – automations
+#  (Homsy-achtig: klusjesrotatie, weekmenu, prikbord, winkelmeldingen)
+# =====================================================================
+#
+#  VOORBEREIDING (Instellingen → Apparaten & diensten → Integratie toevoegen)
+#   1. Local To-do   → lijst "Huishouden"   (todo.huishouden)
+#   2. Local To-do   → lijst "Prikbord"     (todo.prikbord)
+#   3. Local Calendar→ agenda "Maaltijden"  (calendar.maaltijden)
+#   4. Voor de winkelmeldingen: een Local To-do per winkel
+#      (bv. todo.albert_heijn, todo.lidl, todo.action) + zones rond de winkels.
+#
+#  AANPASSEN
+#   - Vervang de namen Alex en Sam overal door jullie eigen namen
+#     (ook in de regex-patronen: '(Alex|Sam)').
+#   - Vervang notify.mobile_app_telefoon_alex / _sam door jullie eigen
+#     Companion-app notify-acties, en device_tracker.telefoon_* door jullie trackers.
+#   - Zonenamen in 'winkels' moeten exact gelijk zijn aan de zonenamen in HA.
+#
+#  KLUSJES INVOEREN (lijst Huishouden)
+#   Titel:        "Stofzuigen (Alex)"
+#   Omschrijving: "Elke 7 dagen"       → na afvinken opnieuw, nu voor Sam
+#                 "Elke 30 dagen, vast" → blijft bij dezelfde persoon
+#   Zonder "Elke N dagen" = eenmalig klusje.
+#
+#  Plakken in automations.yaml, of per automation via
+#  Automatisering → nieuw → ⋮ → Bewerken in YAML (dan zonder het streepje vooraan).
+# =====================================================================
+
+- alias: "Huishouden: klusjes roteren"
+  description: >-
+    Als een terugkerend klusje op de lijst Huishouden wordt afgevinkt, wordt het
+    opnieuw aangemaakt met vervaldatum vandaag + interval en toegewezen aan de
+    ander. Titel 'Taak (Alex)' of 'Taak (Sam)', omschrijving 'Elke N dagen'.
+    'vast' in de omschrijving = niet wisselen.
+  mode: queued
+  max: 10
+  triggers:
+    - trigger: state
+      entity_id: todo.huishouden
+      not_to:
+        - unavailable
+        - unknown
+  actions:
+    - action: todo.get_items
+      target:
+        entity_id: todo.huishouden
+      data:
+        status: completed
+      response_variable: klaar
+    - variables:
+        herhalend: >-
+          {%- set ns = namespace(l=[]) -%}
+          {%- for item in klaar['todo.huishouden']['items'] -%}
+            {%- set d = item.description | default('', true) -%}
+            {%- set m = d | regex_findall('[Ee]lke (\d+) dag') -%}
+            {%- if m -%}
+              {%- set p = item.summary | regex_findall('^(.*) \((Alex|Sam)\)$') -%}
+              {%- set taak = p[0][0] if p else item.summary -%}
+              {%- set wie = p[0][1] if p else '' -%}
+              {%- set nieuw = wie if ('vast' in d | lower or wie == '') else ('Sam' if wie == 'Alex' else 'Alex') -%}
+              {%- set ns.l = ns.l + [{'uid': item.uid,
+                                      'summary': taak ~ (' (' ~ nieuw ~ ')' if nieuw else ''),
+                                      'description': d,
+                                      'due': (now().date() + timedelta(days=m[0] | int)).isoformat()}] -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.l }}
+    - repeat:
+        for_each: "{{ herhalend }}"
+        sequence:
+          # Eerst het afgevinkte item weg, dan het nieuwe toevoegen
+          - action: todo.remove_item
+            target:
+              entity_id: todo.huishouden
+            data:
+              item: "{{ repeat.item.uid }}"
+          - action: todo.add_item
+            target:
+              entity_id: todo.huishouden
+            data:
+              item: "{{ repeat.item.summary }}"
+              description: "{{ repeat.item.description }}"
+              due_date: "{{ repeat.item.due }}"
+
+- alias: "Huishouden: avondoverzicht"
+  description: >-
+    Om 20:00 krijgt iedereen zijn eigen klusjes die morgen of eerder moeten
+    (achterstallige met ⚠️) plus het menu van morgen. Klusjes zonder naam gaan
+    naar beiden. Geen melding als er niets is.
+  mode: single
+  triggers:
+    - trigger: time
+      at: "20:00:00"
+  actions:
+    - action: todo.get_items
+      target:
+        entity_id: todo.huishouden
+      data:
+        status: needs_action
+      response_variable: taken
+    - action: calendar.get_events
+      target:
+        entity_id: calendar.maaltijden
+      data:
+        start_date_time: "{{ (today_at() + timedelta(days=1)).isoformat() }}"
+        end_date_time: "{{ (today_at() + timedelta(days=2)).isoformat() }}"
+      response_variable: menu
+    - variables:
+        morgen: "{{ (now().date() + timedelta(days=1)).isoformat() }}"
+        eten: "{{ menu['calendar.maaltijden']['events'] | map(attribute='summary') | join(', ') }}"
+        personen:
+          - naam: Alex
+          - naam: Sam
+    - repeat:
+        for_each: "{{ personen }}"
+        sequence:
+          - variables:
+              mijn: >-
+                {%- set ns = namespace(l=[]) -%}
+                {%- for t in taken['todo.huishouden']['items'] -%}
+                  {%- set wie = t.summary | regex_findall('\((Alex|Sam)\)$') -%}
+                  {%- if (not wie or wie[0] == repeat.item.naam) and t.due is defined and t.due[:10] <= morgen -%}
+                    {%- set ns.l = ns.l + [('⚠️ ' if t.due[:10] < now().date().isoformat() else '')
+                                           ~ (t.summary | regex_replace(' \((Alex|Sam)\)$', ''))] -%}
+                  {%- endif -%}
+                {%- endfor -%}
+                {{ ns.l }}
+              tekst: >-
+                {%- if mijn | count > 0 -%}Klusjes: {{ mijn | join(', ') }}{{ '\n' }}{%- endif -%}
+                {%- if eten -%}Eten morgen: {{ eten }}{%- endif -%}
+          - if:
+              - condition: template
+                value_template: "{{ tekst | trim != '' }}"
+            then:
+              - if:
+                  - condition: template
+                    value_template: "{{ repeat.item.naam == 'Alex' }}"
+                then:
+                  - action: notify.mobile_app_telefoon_alex
+                    data:
+                      title: Morgen thuis
+                      message: "{{ tekst | trim }}"
+                      data:
+                        tag: huishouden_avond
+                        clickAction: /gezin-planner/gezin
+                else:
+                  - action: notify.mobile_app_telefoon_sam
+                    data:
+                      title: Morgen thuis
+                      message: "{{ tekst | trim }}"
+                      data:
+                        tag: huishouden_avond
+                        clickAction: /gezin-planner/gezin
+
+- alias: Boodschappenlijst per winkel
+  description: >-
+    Melding met de open items zodra een telefoon een winkelzone binnenkomt.
+    Eén zone kan meerdere winkels bevatten; de melding toont dan alle lijsten met
+    een knop per winkel. Zones en lijsten beheer je in de variabele 'winkels'
+    (zonenaam -> lijst van winkels). Max. één melding per 10 minuten per telefoon.
+  mode: parallel
+  variables:
+    winkels:
+      "Winkelcentrum Noord":
+        - naam: Albert Heijn
+          lijst: todo.albert_heijn
+        - naam: Lidl
+          lijst: todo.lidl
+        - naam: Algemeen
+          lijst: todo.shopping_list
+      "Winkelcentrum Zuid":
+        - naam: Action
+          lijst: todo.action
+  triggers:
+    - trigger: state
+      entity_id:
+        - device_tracker.telefoon_alex
+        - device_tracker.telefoon_sam
+  conditions:
+    - condition: template
+      value_template: >-
+        {{ trigger.from_state is not none
+           and trigger.to_state.state in winkels
+           and trigger.from_state.state != trigger.to_state.state }}
+    - condition: template
+      value_template: "{{ (now() - trigger.from_state.last_changed).total_seconds() > 600 }}"
+  actions:
+    - variables:
+        zone_winkels: "{{ winkels[trigger.to_state.state] }}"
+        lijsten: "{{ zone_winkels | map(attribute='lijst') | list }}"
+    - action: todo.get_items
+      target:
+        entity_id: "{{ lijsten }}"
+      data:
+        status: needs_action
+      response_variable: lijst
+    - variables:
+        tekst: >-
+          {%- for w in zone_winkels -%}
+            {%- set items = lijst[w.lijst]['items'] | map(attribute='summary') | list -%}
+            {%- if items -%}{{ w.naam }}: {{ items | join(', ') }}{{ '\n' }}{%- endif -%}
+          {%- endfor -%}
+        knoppen: >-
+          {%- set ns = namespace(l=[]) -%}
+          {%- for w in zone_winkels -%}
+            {%- if (lijst[w.lijst]['items'] | count) > 0 -%}
+              {%- set ns.l = ns.l + [{'action': 'URI', 'title': w.naam, 'uri': '/todo?entity_id=' ~ w.lijst}] -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.l }}
+    - condition: template
+      value_template: "{{ tekst | trim != '' }}"
+    - variables:
+        melding:
+          title: "Boodschappen: {{ trigger.to_state.state }}"
+          message: "{{ tekst | trim }}"
+          data:
+            clickAction: "/todo?entity_id={{ (knoppen | first).uri.split('=')[1] }}"
+            tag: "boodschappen_{{ trigger.to_state.state }}"
+            actions: "{{ knoppen }}"
+    - if:
+        - condition: template
+          value_template: "{{ trigger.entity_id == 'device_tracker.telefoon_alex' }}"
+      then:
+        - action: notify.mobile_app_telefoon_alex
+          data: "{{ melding }}"
+      else:
+        - action: notify.mobile_app_telefoon_sam
+          data: "{{ melding }}"

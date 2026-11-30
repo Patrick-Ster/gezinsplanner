@@ -1,0 +1,114 @@
+# =====================================================================
+#  Gezinsplanner – dashboard
+#  Instellingen → Dashboards → Dashboard toevoegen (leeg), URL: gezin-planner
+#  Openen → ⋮ → Dashboard bewerken → ⋮ → Raw-configuratie-editor → alles plakken.
+#
+#  Vervang: person.alex / person.sam, de agenda's onder "Agenda" (gebruik
+#  je eigen calendar.*-entiteiten) en de boodschappenlijsten per winkel.
+# =====================================================================
+views:
+  - title: Gezin
+    path: gezin
+    icon: mdi:home-heart
+    type: sections
+    max_columns: 3
+    badges:
+      - type: entity
+        entity: person.alex
+        show_name: true
+        show_state: true
+      - type: entity
+        entity: person.sam
+        show_name: true
+        show_state: true
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Vandaag
+            icon: mdi:calendar-today
+          - type: markdown
+            content: |
+              {% set eten = state_attr('calendar.maaltijden','message') if is_state('calendar.maaltijden','on') else none %}
+              **🍽️ Eten:** {{ eten if eten else '_nog niets gepland_' }}
+
+              **🧹 Open klusjes:** {{ states('todo.huishouden') | int(0) }}
+
+              {% set afval = state_attr('calendar.afval','message') %}{% set start = state_attr('calendar.afval','start_time') %}{% if afval and start %}**🗑️ Afval:** {{ afval }} ({{ as_timestamp(start) | timestamp_custom('%a %d-%m') }}){% endif %}
+          - type: heading
+            heading: Prikbord
+            icon: mdi:pin
+          - type: todo-list
+            entity: todo.prikbord
+            hide_completed: true
+            item_tap_action: edit
+      - type: grid
+        cards:
+          - type: heading
+            heading: Klusjes
+            icon: mdi:broom
+          - type: todo-list
+            entity: todo.huishouden
+            display_order: duedate_asc
+            hide_completed: true
+            item_tap_action: toggle
+          - type: markdown
+            content: >-
+              <small>Nieuw klusje: titel **Taak (Alex)** of **Taak (Sam)**,
+              omschrijving **Elke 7 dagen**. Afvinken = automatisch opnieuw voor de
+              ander. Zet *vast* in de omschrijving om niet te wisselen.</small>
+      - type: grid
+        cards:
+          - type: heading
+            heading: Agenda
+            icon: mdi:calendar-month
+          - type: calendar
+            initial_view: listWeek
+            grid_options:
+              columns: full
+            entities:
+              - calendar.gezin
+              - calendar.persoonlijk
+              - calendar.werk
+              - calendar.maaltijden
+              - calendar.afval
+              - calendar.verjaardagen
+              - calendar.feestdagen
+      - type: grid
+        cards:
+          - type: heading
+            heading: Weekmenu
+            icon: mdi:silverware-fork-knife
+          - type: calendar
+            initial_view: listWeek
+            show_add_event: true
+            add_event_style: header
+            grid_options:
+              columns: full
+            entities:
+              - calendar.maaltijden
+      - type: grid
+        cards:
+          - type: heading
+            heading: Boodschappen
+            icon: mdi:cart
+          - type: todo-list
+            title: Algemeen
+            entity: todo.shopping_list
+            hide_completed: true
+            item_tap_action: toggle
+          - type: todo-list
+            title: Albert Heijn
+            entity: todo.albert_heijn
+            hide_completed: true
+            item_tap_action: toggle
+          - type: todo-list
+            title: Lidl
+            entity: todo.lidl
+            hide_completed: true
+            item_tap_action: toggle
+          - type: todo-list
+            title: Action
+            entity: todo.action
+            hide_completed: true
+            item_tap_action: toggle
