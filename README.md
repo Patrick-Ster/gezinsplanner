@@ -1,6 +1,6 @@
 # Gezinsplanner voor Home Assistant
 
-Een gezinsorganizer in de stijl van Homsy, gebouwd met alleen de ingebouwde onderdelen van Home Assistant: geen HACS, geen extra apps. Klusjes wisselen automatisch tussen twee personen, er is een weekmenu, een gedeeld prikbord, je krijgt boodschappenmeldingen bij de winkel en alles staat op één dashboard.
+Een gezinsorganizer, gebouwd met alleen de ingebouwde onderdelen van Home Assistant: geen HACS, geen extra apps. Klusjes wisselen automatisch tussen twee personen, er is een weekmenu, een gedeeld prikbord, je krijgt boodschappenmeldingen bij de winkel en alles staat op één dashboard.
 
 ## Functies
 
