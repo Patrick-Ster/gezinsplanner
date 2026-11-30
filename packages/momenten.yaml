@@ -1,0 +1,353 @@
+# =====================================================================
+#  Gezinsplanner – Momenten & aftellen (package)
+#
+#  "Tijd sinds"   : hoe lang geleden iets voor het laatst is gedaan
+#                   (olie verversen, tandarts, filters, vaccinaties …) en
+#                   wanneer het weer aan de beurt is.
+#  "Aftellen"     : dagen tot verjaardagen, vakanties en mijlpalen, uit de
+#                   agenda's calendar.verjaardagen en calendar.momenten.
+#
+#  INSTALLATIE
+#   1. Zet in configuration.yaml (eenmalig):
+#        homeassistant:
+#          packages: !include_dir_named packages
+#   2. Kopieer dit bestand naar /config/packages/momenten.yaml.
+#   3. Maak via Instellingen → Apparaten & diensten → Integratie toevoegen
+#      twee Local Calendars aan: "Verjaardagen" en "Momenten"
+#      (of vervang de agenda's in 'agendas' hieronder door je eigen).
+#   4. Herstart Home Assistant.
+#
+#  EEN MOMENT TOEVOEGEN OF VERWIJDEREN (alles in dit bestand)
+#   a. input_datetime.moment_<id>   (naam en icoon)
+#   b. input_button.moment_<id>     (de knop "Gedaan")
+#   c. een regel in de lijst 'momenten' bij sensor "Momenten tijd sinds"
+#      (id + interval in dagen)
+#   d. de knop in de trigger van automation "Momenten: gedaan"
+#   e. eventueel de knop op het dashboard
+#
+#  De intervallen zijn gangbare richtwaarden; pas ze aan op wat jullie
+#  monteur, tandarts, dierenarts of fabrikant adviseert.
+# =====================================================================
+
+input_datetime:
+  moment_olie:
+    name: Olie verversen auto
+    icon: mdi:oil
+    has_date: true
+    has_time: false
+  moment_tandarts:
+    name: Tandartscontrole
+    icon: mdi:tooth
+    has_date: true
+    has_time: false
+  moment_opzetborstels:
+    name: Opzetborstels tandenborstel
+    icon: mdi:toothbrush-electric
+    has_date: true
+    has_time: false
+  moment_ventilatiefilter:
+    name: Ventilatie-/WTW-filter
+    icon: mdi:air-filter
+    has_date: true
+    has_time: false
+  moment_afzuigkapfilter:
+    name: Vetfilter afzuigkap
+    icon: mdi:stove
+    has_date: true
+    has_time: false
+  moment_cv_onderhoud:
+    name: Onderhoud cv-ketel
+    icon: mdi:water-boiler
+    has_date: true
+    has_time: false
+  moment_rookmelders:
+    name: Rookmelders testen
+    icon: mdi:smoke-detector-variant
+    has_date: true
+    has_time: false
+  moment_ontkalken:
+    name: Koffiezetapparaat ontkalken
+    icon: mdi:coffee-maker
+    has_date: true
+    has_time: false
+  moment_matras:
+    name: Matras draaien
+    icon: mdi:bed
+    has_date: true
+    has_time: false
+  moment_vaccinatie_hond:
+    name: Vaccinatie hond
+    icon: mdi:dog
+    has_date: true
+    has_time: false
+  moment_vaccinatie_kat:
+    name: Vaccinatie kat
+    icon: mdi:cat
+    has_date: true
+    has_time: false
+  moment_ontwormen:
+    name: Huisdieren ontwormen
+    icon: mdi:pill
+    has_date: true
+    has_time: false
+  moment_vlooien:
+    name: Vlooien- en tekenbehandeling
+    icon: mdi:paw
+    has_date: true
+    has_time: false
+
+input_button:
+  moment_olie:
+    name: Olie ververst
+    icon: mdi:oil
+  moment_tandarts:
+    name: Naar de tandarts geweest
+    icon: mdi:tooth
+  moment_opzetborstels:
+    name: Opzetborstels vervangen
+    icon: mdi:toothbrush-electric
+  moment_ventilatiefilter:
+    name: Ventilatiefilter vervangen
+    icon: mdi:air-filter
+  moment_afzuigkapfilter:
+    name: Vetfilter gereinigd
+    icon: mdi:stove
+  moment_cv_onderhoud:
+    name: Cv-ketel onderhouden
+    icon: mdi:water-boiler
+  moment_rookmelders:
+    name: Rookmelders getest
+    icon: mdi:smoke-detector-variant
+  moment_ontkalken:
+    name: Ontkalkt
+    icon: mdi:coffee-maker
+  moment_matras:
+    name: Matras gedraaid
+    icon: mdi:bed
+  moment_vaccinatie_hond:
+    name: Hond gevaccineerd
+    icon: mdi:dog
+  moment_vaccinatie_kat:
+    name: Kat gevaccineerd
+    icon: mdi:cat
+  moment_ontwormen:
+    name: Ontwormd
+    icon: mdi:pill
+  moment_vlooien:
+    name: Vlooienbehandeling gegeven
+    icon: mdi:paw
+
+template:
+  # ------------------------------------------------------------------
+  #  Tijd sinds: state = aantal momenten dat te laat is,
+  #  attribuut 'items' = alle momenten met dagen sinds / nog te gaan.
+  # ------------------------------------------------------------------
+  - trigger:
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+      - trigger: event
+        event_type: momenten_bijwerken
+      - trigger: time_pattern
+        minutes: /10
+    action:
+      - variables:
+          # id = deel na input_datetime.moment_ ; interval in dagen
+          momenten:
+            - id: olie                # jaarlijks of volgens onderhoudsboekje
+              interval: 365
+            - id: tandarts            # halfjaarlijkse controle
+              interval: 182
+            - id: opzetborstels       # advies: elke 3 maanden
+              interval: 90
+            - id: ventilatiefilter    # WTW / mechanische ventilatie: 3–6 maanden
+              interval: 90
+            - id: afzuigkapfilter     # vetfilter reinigen: elke 1–3 maanden
+              interval: 60
+            - id: cv_onderhoud        # jaarlijks (sommige ketels 2-jaarlijks)
+              interval: 365
+            - id: rookmelders         # brandweeradvies: maandelijks testen
+              interval: 30
+            - id: ontkalken           # afhankelijk van waterhardheid
+              interval: 90
+            - id: matras              # draaien/keren: elke 3 maanden
+              interval: 90
+            - id: vaccinatie_hond     # jaarlijkse enting
+              interval: 365
+            - id: vaccinatie_kat      # jaarlijkse enting
+              interval: 365
+            - id: ontwormen           # gangbaar advies: 4x per jaar
+              interval: 91
+            - id: vlooien             # spot-on/pipet: maandelijks
+              interval: 30
+      - variables:
+          lijst: >-
+            {%- set vandaag = now().date() -%}
+            {%- set ns = namespace(l=[]) -%}
+            {%- for m in momenten -%}
+              {%- set e = 'input_datetime.moment_' ~ m.id -%}
+              {%- set s = states(e) -%}
+              {%- set naam = state_attr(e, 'friendly_name') or m.id -%}
+              {%- if s[:4] | int(0) < 2000 -%}
+                {%- set ns.l = ns.l + [{'id': m.id, 'naam': naam, 'interval': m.interval,
+                                        'laatst': '', 'dagen': -1, 'over': 99999,
+                                        'status': 'onbekend'}] -%}
+              {%- else -%}
+                {%- set dagen = (vandaag - strptime(s[:10], '%Y-%m-%d').date()).days -%}
+                {%- set over = m.interval - dagen -%}
+                {%- set marge = [7, (m.interval / 10) | int] | min -%}
+                {%- set status = 'te_laat' if over < 0 else ('binnenkort' if over <= marge else 'ok') -%}
+                {%- set ns.l = ns.l + [{'id': m.id, 'naam': naam, 'interval': m.interval,
+                                        'laatst': s[:10], 'dagen': dagen, 'over': over,
+                                        'status': status}] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {{ ns.l | sort(attribute='over') }}
+    sensor:
+      - name: Momenten tijd sinds
+        unique_id: gezinsplanner_momenten_tijd_sinds
+        icon: mdi:history
+        state: "{{ lijst | selectattr('status', 'eq', 'te_laat') | list | count }}"
+        attributes:
+          items: "{{ lijst }}"
+
+  # ------------------------------------------------------------------
+  #  Aftellen: state = eerstvolgende moment,
+  #  attribuut 'items' = alles in de komende 12 maanden, gesorteerd.
+  #  Verjaardagen: zet het geboortejaar in de omschrijving (bv. 1990)
+  #  om "wordt 36" te zien.
+  # ------------------------------------------------------------------
+  - trigger:
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+      - trigger: time_pattern
+        minutes: /30
+    action:
+      - variables:
+          agendas:
+            calendar.verjaardagen: verjaardag
+            calendar.momenten: moment
+      - action: calendar.get_events
+        target:
+          entity_id: "{{ agendas.keys() | list }}"
+        data:
+          start_date_time: "{{ today_at().isoformat() }}"
+          end_date_time: "{{ (today_at() + timedelta(days=365)).isoformat() }}"
+        response_variable: agenda
+      - variables:
+          lijst: >-
+            {%- set vandaag = now().date() -%}
+            {%- set ns = namespace(l=[]) -%}
+            {%- for cal, data in agenda.items() -%}
+              {%- set soort = agendas.get(cal, 'moment') -%}
+              {%- for e in data.events -%}
+                {%- set datum = strptime(e.start[:10], '%Y-%m-%d').date() -%}
+                {%- set dagen = (datum - vandaag).days -%}
+                {%- set jaar = (e.description | default('', true)) | regex_findall('((?:19|20)\\d\\d)') -%}
+                {%- set leeftijd = (datum.year - jaar[0] | int) if (soort == 'verjaardag' and jaar) else 0 -%}
+                {%- set ns.l = ns.l + [{'naam': e.summary, 'soort': soort,
+                                        'datum': datum.isoformat(),
+                                        'dagen': [dagen, 0] | max,
+                                        'bezig': dagen < 0,
+                                        'leeftijd': leeftijd}] -%}
+              {%- endfor -%}
+            {%- endfor -%}
+            {{ (ns.l | sort(attribute='dagen'))[:25] }}
+    sensor:
+      - name: Momenten aftellen
+        unique_id: gezinsplanner_momenten_aftellen
+        icon: mdi:timer-sand
+        state: >-
+          {%- if lijst | count == 0 -%}Niets gepland
+          {%- else -%}
+            {%- set a = lijst[0] -%}
+            {{ (a.naam ~ (' – vandaag' if a.dagen == 0 else ' – over ' ~ a.dagen ~ ' d'))[:255] }}
+          {%- endif -%}
+        attributes:
+          items: "{{ lijst }}"
+
+automation:
+  - id: gezinsplanner_momenten_gedaan
+    alias: "Momenten: gedaan"
+    description: >-
+      Druk je op een knop input_button.moment_<id>, dan wordt
+      input_datetime.moment_<id> op vandaag gezet.
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id:
+          - input_button.moment_olie
+          - input_button.moment_tandarts
+          - input_button.moment_opzetborstels
+          - input_button.moment_ventilatiefilter
+          - input_button.moment_afzuigkapfilter
+          - input_button.moment_cv_onderhoud
+          - input_button.moment_rookmelders
+          - input_button.moment_ontkalken
+          - input_button.moment_matras
+          - input_button.moment_vaccinatie_hond
+          - input_button.moment_vaccinatie_kat
+          - input_button.moment_ontwormen
+          - input_button.moment_vlooien
+        not_from:
+          - unavailable
+          - unknown
+    actions:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: "{{ trigger.entity_id | replace('input_button.', 'input_datetime.') }}"
+        data:
+          date: "{{ now().date().isoformat() }}"
+      - event: momenten_bijwerken
+
+  - id: gezinsplanner_momenten_melding
+    alias: "Momenten: dagelijkse melding"
+    description: >-
+      Om 09:00 een melding als een moment over 7 dagen of vandaag weer aan de
+      beurt is, en elke maandag een herinnering voor alles wat te laat is.
+      Aftellen: melding 7 dagen vooraf, de dag ervoor en op de dag zelf.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "09:00:00"
+    variables:
+      ontvangers:
+        - notify.mobile_app_telefoon_alex
+        - notify.mobile_app_telefoon_sam
+    actions:
+      - variables:
+          sinds: "{{ state_attr('sensor.momenten_tijd_sinds', 'items') or [] }}"
+          aftel: "{{ state_attr('sensor.momenten_aftellen', 'items') or [] }}"
+          maandag: "{{ now().isoweekday() == 1 }}"
+      - variables:
+          regels: >-
+            {%- set ns = namespace(l=[]) -%}
+            {%- for a in aftel if not a.bezig -%}
+              {%- set extra = ' (wordt ' ~ a.leeftijd ~ ')' if a.leeftijd else '' -%}
+              {%- if a.dagen == 0 -%}{%- set ns.l = ns.l + ['🎉 Vandaag: ' ~ a.naam ~ extra] -%}
+              {%- elif a.dagen == 1 -%}{%- set ns.l = ns.l + ['⏳ Morgen: ' ~ a.naam ~ extra] -%}
+              {%- elif a.dagen == 7 -%}{%- set ns.l = ns.l + ['📅 Over een week: ' ~ a.naam ~ extra] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {%- for m in sinds -%}
+              {%- if m.over == 0 -%}{%- set ns.l = ns.l + ['🔔 ' ~ m.naam ~ ': vandaag weer aan de beurt'] -%}
+              {%- elif m.over == 7 -%}{%- set ns.l = ns.l + ['🗓️ ' ~ m.naam ~ ': over 7 dagen weer aan de beurt'] -%}
+              {%- elif m.over < 0 and maandag -%}{%- set ns.l = ns.l + ['🔴 ' ~ m.naam ~ ': ' ~ (0 - m.over) ~ ' dagen te laat'] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {{ ns.l }}
+      - condition: template
+        value_template: "{{ regels | count > 0 }}"
+      - repeat:
+          for_each: "{{ ontvangers }}"
+          sequence:
+            - action: "{{ repeat.item }}"
+              data:
+                title: Momenten
+                message: "{{ regels | join('\n') }}"
+                data:
+                  tag: gezinsplanner_momenten
+                  clickAction: /gezin-planner/gezin

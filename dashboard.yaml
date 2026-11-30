@@ -5,6 +5,8 @@
 #
 #  Vervang: person.alex / person.sam, de agenda's onder "Agenda" (gebruik
 #  je eigen calendar.*-entiteiten) en de boodschappenlijsten per winkel.
+#  De secties "Tijd sinds" en "Aftellen" werken alleen met het package
+#  packages/momenten.yaml; laat ze anders weg.
 # =====================================================================
 views:
   - title: Gezin
@@ -33,6 +35,8 @@ views:
               **🍽️ Eten:** {{ eten if eten else '_nog niets gepland_' }}
 
               **🧹 Open klusjes:** {{ states('todo.huishouden') | int(0) }}
+
+              {% set te_laat = states('sensor.momenten_tijd_sinds') | int(0) %}{% if te_laat > 0 %}**⏰ Te laat:** {{ te_laat }} moment{{ 'en' if te_laat > 1 }}{% endif %}
 
               {% set afval = state_attr('calendar.afval','message') %}{% set start = state_attr('calendar.afval','start_time') %}{% if afval and start %}**🗑️ Afval:** {{ afval }} ({{ as_timestamp(start) | timestamp_custom('%a %d-%m') }}){% endif %}
           - type: heading
@@ -112,3 +116,212 @@ views:
             entity: todo.action
             hide_completed: true
             item_tap_action: toggle
+      - type: grid
+        cards:
+          - type: heading
+            heading: Tijd sinds
+            icon: mdi:history
+          - type: markdown
+            content: |
+              {% set kleur = {'te_laat':'🔴','binnenkort':'🟠','ok':'🟢','onbekend':'⚪'} %}
+              {% for m in state_attr('sensor.momenten_tijd_sinds','items') or [] %}
+              - {{ kleur[m.status] }} **{{ m.naam }}** – {% if m.status == 'onbekend' %}_nog geen datum_{% else %}{{ m.dagen }} d geleden · {% if m.over < 0 %}**{{ 0 - m.over }} d te laat**{% elif m.over == 0 %}**vandaag**{% else %}nog {{ m.over }} d{% endif %}{% endif %}
+              {% endfor %}
+          - type: markdown
+            content: >-
+              <small>Tik op een knop als het gedaan is: de datum gaat dan naar
+              vandaag. Een eerdere datum invullen kan onder *Laatst gedaan*.</small>
+          - type: tile
+            entity: input_button.moment_olie
+            name: Olie ververst
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_olie
+              confirmation:
+                text: "Olie ververst: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_tandarts
+            name: Tandarts geweest
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_tandarts
+              confirmation:
+                text: "Tandarts geweest: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_opzetborstels
+            name: Opzetborstels vervangen
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_opzetborstels
+              confirmation:
+                text: "Opzetborstels vervangen: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_ventilatiefilter
+            name: Ventilatiefilter vervangen
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_ventilatiefilter
+              confirmation:
+                text: "Ventilatiefilter vervangen: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_afzuigkapfilter
+            name: Vetfilter gereinigd
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_afzuigkapfilter
+              confirmation:
+                text: "Vetfilter gereinigd: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_cv_onderhoud
+            name: Cv-ketel onderhouden
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_cv_onderhoud
+              confirmation:
+                text: "Cv-ketel onderhouden: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_rookmelders
+            name: Rookmelders getest
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_rookmelders
+              confirmation:
+                text: "Rookmelders getest: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_ontkalken
+            name: Ontkalkt
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_ontkalken
+              confirmation:
+                text: "Ontkalkt: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_matras
+            name: Matras gedraaid
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_matras
+              confirmation:
+                text: "Matras gedraaid: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_vaccinatie_hond
+            name: Hond gevaccineerd
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_vaccinatie_hond
+              confirmation:
+                text: "Hond gevaccineerd: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_vaccinatie_kat
+            name: Kat gevaccineerd
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_vaccinatie_kat
+              confirmation:
+                text: "Kat gevaccineerd: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_ontwormen
+            name: Ontwormd
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_ontwormen
+              confirmation:
+                text: "Ontwormd: datum op vandaag zetten?"
+          - type: tile
+            entity: input_button.moment_vlooien
+            name: Vlooienbehandeling
+            grid_options:
+              columns: 6
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.moment_vlooien
+              confirmation:
+                text: "Vlooienbehandeling: datum op vandaag zetten?"
+          - type: entities
+            title: Laatst gedaan
+            state_color: false
+            entities:
+              - input_datetime.moment_olie
+              - input_datetime.moment_tandarts
+              - input_datetime.moment_opzetborstels
+              - input_datetime.moment_ventilatiefilter
+              - input_datetime.moment_afzuigkapfilter
+              - input_datetime.moment_cv_onderhoud
+              - input_datetime.moment_rookmelders
+              - input_datetime.moment_ontkalken
+              - input_datetime.moment_matras
+              - input_datetime.moment_vaccinatie_hond
+              - input_datetime.moment_vaccinatie_kat
+              - input_datetime.moment_ontwormen
+              - input_datetime.moment_vlooien
+      - type: grid
+        cards:
+          - type: heading
+            heading: Aftellen
+            icon: mdi:timer-sand
+          - type: markdown
+            content: |
+              {% for a in (state_attr('sensor.momenten_aftellen','items') or [])[:15] %}
+              - {{ '🎂' if a.soort == 'verjaardag' else '📅' }} **{{ a.naam }}**{% if a.leeftijd %} (wordt {{ a.leeftijd }}){% endif %} – {% if a.bezig %}nu bezig{% elif a.dagen == 0 %}**vandaag** 🎉{% elif a.dagen == 1 %}morgen{% else %}nog {{ a.dagen }} dagen{% endif %} <small>({{ a.datum[8:10] }}-{{ a.datum[5:7] }})</small>
+              {% else %}
+              _Niets gepland in de komende 12 maanden._
+              {% endfor %}
+          - type: calendar
+            initial_view: listWeek
+            show_add_event: true
+            add_event_style: header
+            grid_options:
+              columns: full
+            entities:
+              - calendar.momenten
+              - calendar.verjaardagen
